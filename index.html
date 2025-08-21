@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#8ec5fc" />
+  <title>ごあいさつ</title>
+  <style>
+    :root {
+      --bg1: #8ec5fc;
+      --bg2: #e0c3fc;
+      --card-bg: color-mix(in oklab, white 80%, transparent);
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #3b82f6;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --text: #e5e7eb; --muted:#94a3b8; --card-bg: color-mix(in oklab, black 30%, transparent);} 
+    }
+
+    *{box-sizing:border-box}
+    body{
+      margin:0; min-height:100svh; display:grid; place-items:center;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", Meiryo, sans-serif;
+      color:var(--text);
+      background: linear-gradient(135deg, var(--bg1), var(--bg2));
+      overflow-x:hidden;
+    }
+    main.container{
+      width:min(720px, 92vw); padding: clamp(16px, 4vw, 28px);
+      background: var(--card-bg);
+      backdrop-filter: blur(10px);
+      border-radius: 24px; box-shadow: 0 10px 30px rgba(0,0,0,.12);
+      border: 1px solid rgba(255,255,255,.35);
+      position:relative; isolation:isolate;
+    }
+
+    h1{ margin:0 0 .25rem; font-size: clamp(1.6rem, 2.4vw + 1rem, 2.2rem); letter-spacing:.03em; }
+    .sub{ margin:.25rem 0 1.25rem; color:var(--muted); }
+
+    form{ display:flex; gap:.75rem; align-items:end; flex-wrap:wrap; }
+    label{ font-size:.95rem; color:var(--muted); display:block; }
+    input[type="text"]{
+      flex:1 1 220px; padding:.8rem .95rem; border-radius:12px; border:1px solid rgba(0,0,0,.08);
+      outline:none; font-size:1rem; background: rgba(255,255,255,.85);
+    }
+    @media (prefers-color-scheme: dark){
+      input[type="text"]{ background: rgba(0,0,0,.25); border-color: rgba(255,255,255,.15); color: var(--text);}
+    }
+
+    button{
+      padding:.85rem 1.1rem; border-radius:12px; border:none; cursor:pointer; font-weight:600;
+      background: var(--accent); color:white; box-shadow: 0 6px 16px rgba(59,130,246,.35);
+      transition: transform .06s ease, filter .2s ease; 
+    }
+    button:hover{ filter: brightness(1.05); }
+    button:active{ transform: translateY(1px); }
+
+    .greeting{
+      margin:1.25rem 0 0; font-size: clamp(1.2rem, 2vw + .6rem, 1.6rem); font-weight:700;
+      line-height:1.6; letter-spacing:.02em; min-height:2.8em;
+    }
+
+    footer{ margin-top:1.25rem; color:var(--muted); font-size:.9rem; }
+
+    /* confetti */
+    .confetti{
+      position:fixed; top:-1.5rem; font-size: clamp(18px, 2.4vw, 28px); pointer-events:none;
+      animation: fall 2.4s linear forwards; filter: drop-shadow(0 2px 4px rgba(0,0,0,.15));
+      z-index: 1;
+    }
+    @keyframes fall {
+      to{ transform: translateY(110svh) rotate(360deg); opacity:0; }
+    }
+
+    @media (prefers-reduced-motion: reduce){
+      .confetti{ display:none; }
+      *{ animation: none !important; transition:none !important }
+    }
+
+    noscript{ display:block; margin-top:1rem; color:#b91c1c; font-weight:600; }
+  </style>
+</head>
+<body>
+  <main class="container" role="main">
+    <h1>ごあいさつボット</h1>
+    <p class="sub">お名前を入れて「挨拶する」を押すと、今の時間に合わせたメッセージをお届けします。</p>
+
+    <form id="form" autocomplete="off">
+      <div style="flex:1 1 240px">
+        <label for="name">お名前（任意）</label>
+        <input id="name" type="text" inputmode="text" placeholder="例：さくら" aria-label="お名前" />
+      </div>
+      <button id="greetBtn" type="button" aria-label="挨拶する">挨拶する</button>
+    </form>
+
+    <div id="greeting" class="greeting" aria-live="polite" aria-atomic="true"></div>
+    <footer>※ お名前はこの端末のみに保存されます（localStorage）。削除したい場合は入力欄を空にして再度ボタンを押してください。</footer>
+
+    <noscript>JavaScript が無効になっています。ページの機能を使うには有効にしてください。</noscript>
+  </main>
+
+  <script>
+    (() => {
+      const nameInput = document.getElementById('name');
+      const greetEl = document.getElementById('greeting');
+      const btn = document.getElementById('greetBtn');
+
+      // 以前のお名前を復元
+      const savedName = localStorage.getItem('greet-name') || '';
+      if (savedName) nameInput.value = savedName;
+
+      function timeGreeting(date){
+        const h = date.getHours();
+        if (h < 4) return 'こんばんは';
+        if (h < 11) return 'おはようございます';
+        if (h < 18) return 'こんにちは';
+        return 'こんばんは';
+      }
+
+      function formatNow(){
+        const d = new Date();
+        const weekday = '日月火水木金土'[d.getDay()];
+        const mm = d.getMonth() + 1;
+        const dd = d.getDate();
+        const t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        return `${mm}月${dd}日（${weekday}）${t}`;
+      }
+
+      function buildMessage(){
+        const name = (nameInput.value || '').trim();
+        const hello = timeGreeting(new Date());
+        const prefix = name ? `${name}さん、` : '';
+        const nowStr = formatNow();
+        return `${prefix}${hello}！ ${nowStr}です。今日も良い一日をお過ごしください😊`;
+      }
+
+      function celebrate(){
+        // シンプルな絵文字紙吹雪
+        const emojis = ['🎉','✨','🎈','🥳','🌟'];
+        for (let i = 0; i < 24; i++){
+          const s = document.createElement('span');
+          s.textContent = emojis[Math.floor(Math.random()*emojis.length)];
+          s.className = 'confetti';
+          s.style.left = (Math.random() * 100) + '%';
+          s.style.animationDelay = (Math.random() * 0.5) + 's';
+          document.body.appendChild(s);
+          setTimeout(() => s.remove(), 2600);
+        }
+      }
+
+      function greet(){
+        const name = (nameInput.value || '').trim();
+        if (name) localStorage.setItem('greet-name', name); else localStorage.removeItem('greet-name');
+        greetEl.textContent = buildMessage();
+        celebrate();
+      }
+
+      btn.addEventListener('click', greet);
+      // 初回 自動でご挨拶
+      greet();
+    })();
+  </script>
+</body>
+</html>
